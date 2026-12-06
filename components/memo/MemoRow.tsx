@@ -57,7 +57,7 @@ export default function MemoRow({
           ) : (
             <>
               {memo.title && (
-                <p className="font-semibold leading-snug tracking-tight line-clamp-2 text-black/90 dark:text-white/90">
+                <p className="font-semibold leading-snug tracking-(--tracking-title) line-clamp-2 text-black/90 dark:text-white/90">
                   {memo.title}
                 </p>
               )}
