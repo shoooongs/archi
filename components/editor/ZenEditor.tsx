@@ -54,7 +54,7 @@ export default function ZenEditor({ memo, onClose, onSave }: ZenEditorProps) {
     content: textToHtml(memo.text),
     immediatelyRender: false, // 서버 렌더 때는 만들지 않는다 (Next.js hydration 오류 방지)
     editorProps: {
-      attributes: { class: 'rich-editor leading-memo tracking-tight text-black/68 dark:text-white/72' },
+      attributes: { class: 'rich-editor leading-memo text-black/68 dark:text-white/72' },
     },
     onCreate: ({ editor: e }) => { savedHtml.current = e.getHTML(); },
     onUpdate: ({ editor: e }) => setBodyDirty(e.getHTML() !== savedHtml.current),
@@ -135,7 +135,7 @@ export default function ZenEditor({ memo, onClose, onSave }: ZenEditorProps) {
             placeholder="제목"
             spellCheck={false}
             autoComplete="off"
-            className="block w-full mb-4 bg-transparent outline-none font-bold tracking-tight text-[1.4em] leading-snug text-black/90 placeholder:text-black/14 dark:text-white/92 dark:placeholder:text-white/16"
+            className="block w-full mb-4 bg-transparent outline-none font-bold tracking-(--tracking-title) text-[1.4em] leading-snug text-black/90 placeholder:text-black/14 dark:text-white/92 dark:placeholder:text-white/16"
           />
           <div className="mb-4 border-t border-black/[0.06] dark:border-white/[0.07]" />
           <EditorContent editor={editor} />

@@ -84,6 +84,8 @@ export default function Composer({ onSend, scrollRef }: ComposerProps) {
             'bg-white/90 border-white/35 shadow-[0_2px_12px_rgba(0,0,0,0.04),inset_0_1px_0_rgba(255,255,255,0.6)]',
             'dark:bg-neutral-900/85 dark:border-white/40 dark:shadow-[0_2px_16px_rgba(0,0,0,0.15),inset_0_1px_0_rgba(255,255,255,0.12)]',
             'winter:bg-[#152550]/85 winter:border-white/25 winter:shadow-[0_0_24px_rgba(180,205,255,0.12),inset_0_1px_0_rgba(255,255,255,0.15)]',
+            // 키보드가 열리면 아래 여백이 8px뿐이라 24px 번지는 빛이 앱 화면 끝에서 잘려 줄처럼 보인다 → 그때만 빛을 끈다
+            'winter:in-data-[keyboard=open]:shadow-[inset_0_1px_0_rgba(255,255,255,0.15)]',
           ].join(' ')}
         >
           <SnowCap />

@@ -19,10 +19,18 @@ export function useKeyboardViewport(shellRef: RefObject<HTMLElement | null>) {
     const el = shellRef.current;
     if (!vv || !el) return;
 
+    const root = document.documentElement;
+
     function update() {
       if (!vv || !el) return;
-      const open = window.innerHeight - vv.height > KEYBOARD_MIN_PX;
+      // 기준 높이: 홈 화면 앱(iOS 26)은 키보드가 열리면 innerHeight까지 같이 줄어들어서
+      // innerHeight만 보면 키보드를 못 알아챈다. 키보드에 안 변하는 문서 화면 높이도 같이 본다.
+      const base = Math.max(window.innerHeight, document.documentElement.clientHeight);
+      const open = base - vv.height > KEYBOARD_MIN_PX;
       if (open) {
+        // 홈 화면 앱의 100vh 높이를 풀고(globals.css), 이미 밀려 올라간 페이지는 제자리로
+        root.dataset.keyboard = 'open';
+        if (window.scrollY !== 0) window.scrollTo(0, 0);
         el.style.top    = `${vv.offsetTop}px`;
         el.style.height = `${vv.height}px`;
         el.style.bottom = 'auto';
@@ -30,15 +38,46 @@ export function useKeyboardViewport(shellRef: RefObject<HTMLElement | null>) {
       } else {
         el.style.top = el.style.height = el.style.bottom = '';
         delete el.dataset.keyboard;
+        delete root.dataset.keyboard;
       }
     }
 
+    // 키보드 애니메이션 도중 값으로 멈추지 않게, 끝난 뒤 한 번 더 맞춘다
+    let settle = 0;
+    function onChange() {
+      update();
+      clearTimeout(settle);
+      settle = window.setTimeout(update, 300);
+    }
+
+    // 입력창을 누르는 순간(키보드가 올라오기 전) 100vh를 먼저 풀어서
+    // iOS가 페이지를 밀어 올릴 여유를 없앤다. 다른 입력창으로 옮길 땐 풀린 채로 둔다.
+    const isEditable = (t: EventTarget | null) =>
+      t instanceof HTMLElement && (t.matches('input, textarea') || t.isContentEditable);
+    function onFocusIn(e: FocusEvent) {
+      if (isEditable(e.target)) root.dataset.typing = '';
+    }
+    function onFocusOut() {
+      setTimeout(() => {
+        if (!isEditable(document.activeElement)) delete root.dataset.typing;
+      }, 0);
+    }
+
     update();
-    vv.addEventListener('resize', update);
-    vv.addEventListener('scroll', update);
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('focusout', onFocusOut);
+    vv.addEventListener('resize', onChange);
+    vv.addEventListener('scroll', onChange);
+    window.addEventListener('scroll', onChange);
     return () => {
-      vv.removeEventListener('resize', update);
-      vv.removeEventListener('scroll', update);
+      clearTimeout(settle);
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('focusout', onFocusOut);
+      vv.removeEventListener('resize', onChange);
+      vv.removeEventListener('scroll', onChange);
+      window.removeEventListener('scroll', onChange);
+      delete root.dataset.keyboard;
+      delete root.dataset.typing;
     };
   }, [shellRef]);
 }
