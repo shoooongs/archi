@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
 import type { MemoItem } from '@/lib/types';
 import { useAutoResize, useCaretRestore } from '@/hooks/useTextareaHelpers';
+import { useKeepVisible } from '@/hooks/useKeepVisible';
 
 interface InlineEditorProps {
   memo: MemoItem;
@@ -17,17 +18,20 @@ interface InlineEditorProps {
 export default function InlineEditor({ memo, onSave, onClose }: InlineEditorProps) {
   const [title, setTitle] = useState(memo.title ?? '');
   const [body,  setBody]  = useState(memo.text);
+  const rootRef   = useRef<HTMLDivElement>(null);
   const bodyRef   = useRef<HTMLTextAreaElement>(null);
   const cancelled = useRef(false);
 
   useAutoResize(bodyRef, body);
   const rememberCaret = useCaretRestore(bodyRef, body);
+  // 편집 중인 메모가 하단 입력창·키보드에 가리지 않게 타임라인을 올려 준다
+  const reveal = useKeepVisible(rootRef);
 
-  // 열리면 본문 끝에 커서
+  // 열리면 본문 끝에 커서. 스크롤은 iOS 대신 useKeepVisible이 맡는다.
   useEffect(() => {
     const el = bodyRef.current;
     if (!el) return;
-    el.focus();
+    el.focus({ preventScroll: true });
     el.setSelectionRange(el.value.length, el.value.length);
   }, []);
 
@@ -50,7 +54,7 @@ export default function InlineEditor({ memo, onSave, onClose }: InlineEditorProp
   }
 
   return (
-    <div data-inline-editor onBlur={handleBlur} className="flex flex-col gap-2">
+    <div ref={rootRef} data-inline-editor onBlur={handleBlur} className="flex flex-col gap-2">
       <input
         type="text"
         value={title}
@@ -66,11 +70,15 @@ export default function InlineEditor({ memo, onSave, onClose }: InlineEditorProp
         ref={bodyRef}
         rows={1}
         value={body}
-        onChange={(e) => { rememberCaret(e.target); setBody(e.target.value); }}
+        onChange={(e) => {
+          rememberCaret(e.target);
+          setBody(e.target.value);
+          requestAnimationFrame(reveal); // 줄이 늘어나도 아랫부분이 가리지 않게
+        }}
         onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); cancel(); } }}
         spellCheck={false}
         autoComplete="off"
-        className="w-full resize-none overflow-hidden bg-transparent outline-none leading-relaxed text-black/70 dark:text-white/75"
+        className="w-full resize-none overflow-hidden bg-transparent outline-none leading-memo text-black/70 dark:text-white/75"
       />
     </div>
   );

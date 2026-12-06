@@ -1,7 +1,7 @@
 'use client';
 
 import type { MemoItem } from '@/lib/types';
-import { formatTimestamp, stripHtml } from '@/lib/text';
+import { formatTimestamp, htmlToText } from '@/lib/text';
 import { useSwipe } from '@/hooks/useSwipe';
 import InlineEditor from './InlineEditor';
 
@@ -37,10 +37,10 @@ export default function MemoRow({
     : isOff
       ? { label: '휴지통', bg: 'bg-red-400' }
       : { label: '끄기', bg: 'bg-neutral-400' };
-  const preview = stripHtml(memo.text);
+  const preview = htmlToText(memo.text);
 
   return (
-    <div className="relative overflow-hidden">
+    <div data-memo-row className="group relative overflow-hidden">
       <SwipePanel ref={leftRef} side="left" className="bg-emerald-500">{left}</SwipePanel>
       <SwipePanel ref={rightRef} side="right" className={right.bg}>{right.label}</SwipePanel>
 
@@ -61,7 +61,7 @@ export default function MemoRow({
                   {memo.title}
                 </p>
               )}
-              <p className={`leading-relaxed break-words line-clamp-5 ${memo.title
+              <p className={`leading-memo whitespace-pre-wrap break-words line-clamp-5 ${memo.title
                 ? 'mt-1.5 text-black/55 dark:text-white/60'
                 : 'text-black/75 dark:text-white/80'}`}
               >
@@ -75,7 +75,8 @@ export default function MemoRow({
         </div>
       </div>
 
-      <div className="mx-5 h-px bg-black/[0.06] dark:bg-white/[0.08]" />
+      {/* 마지막 메모는 아래 선 없이 끝낸다 */}
+      <div className="mx-5 h-px bg-black/[0.06] dark:bg-white/[0.08] group-last:hidden" />
     </div>
   );
 }

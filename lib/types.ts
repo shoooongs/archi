@@ -24,6 +24,8 @@ export interface AppSettings {
   fontSize: FontSize;
   hideOff: boolean;
   darkMode: boolean;
+  /** 네이비 밤하늘 + 눈 테마 (켜면 어두운 화면 기준으로 그린다) */
+  winter: boolean;
 }
 
 /** 'all' = 모든 메모, 'trash' = 휴지통, 그 밖의 문자열 = 폴더 id */

@@ -2,13 +2,13 @@
 
 import { useRef, useState } from 'react';
 import { copyText, downloadText } from '@/lib/file';
-import { htmlToMarkdown, htmlToPlainText } from '@/lib/text';
+import { htmlToText } from '@/lib/text';
 import { useClickOutside } from '@/hooks/useClickOutside';
 import { ExportIcon } from '@/components/ui/icons';
 
 interface ExportMenuProps {
-  /** 누르는 순간의 제목·본문(HTML)을 가져온다 */
-  read: () => { title: string; html: string };
+  /** 누르는 순간의 제목·본문(HTML, 마크다운)을 가져온다 */
+  read: () => { title: string; html: string; markdown: string };
   onDone: (message: string) => void;
 }
 
@@ -20,18 +20,18 @@ export default function ExportMenu({ read, onDone }: ExportMenuProps) {
 
   async function copy() {
     const { title, html } = read();
-    const text = [title, htmlToPlainText(html)].filter(Boolean).join('\n\n');
+    const text = [title, htmlToText(html)].filter(Boolean).join('\n\n');
     if (!text) return;
     await copyText(text);
     onDone('클립보드에 복사되었습니다.');
   }
 
   function saveMarkdown() {
-    const { title, html } = read();
+    const { title, markdown } = read();
     const name = title || '메모';
     downloadText(
       `${name.replace(/[/\\:*?"<>|]/g, '_')}.md`,
-      `# ${name}\n\n${htmlToMarkdown(html)}`,
+      `# ${name}\n\n${markdown.trim()}\n`,
       'text/markdown;charset=utf-8',
     );
     onDone('마크다운 파일이 저장되었습니다.');
@@ -40,7 +40,7 @@ export default function ExportMenu({ read, onDone }: ExportMenuProps) {
   function email() {
     const { title, html } = read();
     const subject = encodeURIComponent(`[Archi] ${title || '메모'}`);
-    const body    = encodeURIComponent(htmlToPlainText(html));
+    const body    = encodeURIComponent(htmlToText(html));
     window.location.href = `mailto:?subject=${subject}&body=${body}`;
   }
 

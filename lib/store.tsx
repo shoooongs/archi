@@ -21,7 +21,8 @@ type Action =
   | { type: 'ADD_MEMO';        text: string; folderId: string | null }
   | { type: 'UPDATE_MEMO';     id: string; patch: MemoPatch }
   | { type: 'DELETE_MEMO';     id: string }
-  | { type: 'ADD_FOLDER';      name: string }
+  | { type: 'ADD_FOLDER';      id: string; name: string }
+  | { type: 'RENAME_FOLDER';   id: string; name: string }
   | { type: 'DELETE_FOLDER';   id: string }
   | { type: 'UPDATE_SETTINGS'; patch: Partial<AppSettings> }
   | { type: 'LOAD';            data: Snapshot };
@@ -107,7 +108,9 @@ function reducer(state: State, action: Action): State {
     case 'DELETE_MEMO':
       return { ...state, memos: state.memos.filter((m) => m.id !== action.id) };
     case 'ADD_FOLDER':
-      return { ...state, folders: [...state.folders, { id: newId('f'), name: action.name, createdAt: Date.now() }] };
+      return { ...state, folders: [...state.folders, { id: action.id, name: action.name, createdAt: Date.now() }] };
+    case 'RENAME_FOLDER':
+      return { ...state, folders: state.folders.map((f) => (f.id === action.id ? { ...f, name: action.name } : f)) };
     case 'DELETE_FOLDER':
       return {
         ...state,
@@ -129,7 +132,9 @@ interface StoreCtx {
   addMemo:        (text: string, folderId: string | null) => void;
   updateMemo:     (id: string, patch: MemoPatch) => void;
   deleteMemo:     (id: string) => void;
-  addFolder:      (name: string) => void;
+  /** 새 폴더 id를 돌려준다 (만들자마자 그 탭으로 이동하려고) */
+  addFolder:      (name: string) => string;
+  renameFolder:   (id: string, name: string) => void;
   deleteFolder:   (id: string) => void;
   updateSettings: (patch: Partial<AppSettings>) => void;
   exportJson:     () => string;
@@ -160,7 +165,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     addMemo:        (text, folderId) => dispatch({ type: 'ADD_MEMO', text, folderId }),
     updateMemo:     (id, patch)      => dispatch({ type: 'UPDATE_MEMO', id, patch }),
     deleteMemo:     (id)             => dispatch({ type: 'DELETE_MEMO', id }),
-    addFolder:      (name)           => dispatch({ type: 'ADD_FOLDER', name }),
+    addFolder: (name) => {
+      const id = newId('f');
+      dispatch({ type: 'ADD_FOLDER', id, name });
+      return id;
+    },
+    renameFolder:   (id, name)       => dispatch({ type: 'RENAME_FOLDER', id, name }),
     deleteFolder:   (id)             => dispatch({ type: 'DELETE_FOLDER', id }),
     updateSettings: (patch)          => dispatch({ type: 'UPDATE_SETTINGS', patch }),
     exportJson: () => {

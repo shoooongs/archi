@@ -5,10 +5,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   fontSize:   'base',
   hideOff:    false,
   darkMode:   false,
+  winter:     false,
 };
 
 export const FONT_FAMILY: Record<FontFamily, { label: string; css: string }> = {
-  sans:  { label: '고딕', css: 'var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif' },
+  sans:  { label: '고딕', css: 'var(--font-pretendard), ui-sans-serif, system-ui, sans-serif' },
   serif: { label: '명조', css: '"Nanum Myeongjo", Georgia, ui-serif, serif' },
   mono:  { label: '모노', css: 'var(--font-geist-mono), ui-monospace, "Courier New", monospace' },
 };
@@ -30,5 +31,8 @@ export function normalizeSettings(raw: unknown): AppSettings {
     fontSize:   isKeyOf(FONT_SIZE, s.fontSize) ? s.fontSize : DEFAULT_SETTINGS.fontSize,
     hideOff:    typeof s.hideOff === 'boolean' ? s.hideOff : DEFAULT_SETTINGS.hideOff,
     darkMode:   typeof s.darkMode === 'boolean' ? s.darkMode : DEFAULT_SETTINGS.darkMode,
+    // 예전 이름(christmas)으로 저장된 값도 이어받는다
+    winter:     typeof s.winter === 'boolean' ? s.winter
+              : typeof s.christmas === 'boolean' ? s.christmas : DEFAULT_SETTINGS.winter,
   };
 }

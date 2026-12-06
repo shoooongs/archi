@@ -1,10 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
+// 기본 서체: Pretendard (가변 폰트 하나에 모든 굵기·모든 한글 음절 포함, SIL OFL 1.1)
+const pretendard = localFont({
+  src: "./fonts/PretendardVariable.woff2",
+  variable: "--font-pretendard",
+  weight: "45 920",
+  display: "swap",
 });
 
 const geistMono = Geist_Mono({
@@ -34,6 +38,13 @@ export const viewport: Viewport = {
   themeColor: "#000000",
 };
 
+// 화면이 처음 그려지기 전에 저장된 테마 class를 <html>에 건다.
+// React가 설정을 불러온 뒤에 바꾸면 첫 순간은 라이트 색으로 그려지고,
+// iOS 26 Safari가 그 색으로 시계 줄·주소창 뒤를 칠한 채 안 바꾸는 경우가 있다.
+const THEME_SCRIPT = `try{var s=(JSON.parse(localStorage.getItem('mind-dump-v1')||'{}').settings)||{};
+var w=typeof s.winter==='boolean'?s.winter:s.christmas===true;var c=document.documentElement.classList;
+if(w||s.darkMode)c.add('dark');if(w)c.add('winter');}catch(e){}`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -41,10 +52,13 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      lang="ko"
+      // 위 스크립트가 class를 미리 바꿔 두니 서버 HTML과 다른 건 정상
+      suppressHydrationWarning
+      className={`${pretendard.variable} ${geistMono.variable} h-full antialiased`}
     >
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         {/* Explicit viewport — insurance alongside Next.js viewport export */}
         <meta
           name="viewport"

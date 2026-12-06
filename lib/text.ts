@@ -1,19 +1,38 @@
 // 메모 본문은 타임라인에선 일반 텍스트, 집중 에디터에선 HTML로 저장된다.
 // 이 파일은 그 둘 사이를 오가는 변환 함수와 날짜 표시를 모아 둔다.
 
-/** HTML → 일반 텍스트 (목록 미리보기용) */
-export function stripHtml(html: string): string {
-  if (!html.includes('<')) return html;
-  const d = document.createElement('div');
-  d.innerHTML = html;
-  return d.textContent || '';
+/**
+ * HTML 문자열을 '읽기만 하는' DOM으로 바꾼다.
+ * document.createElement로 만든 div에 innerHTML을 넣으면 <img onerror> 같은 게 실제로 실행되지만,
+ * DOMParser로 만든 문서는 스크립트도 이미지 로딩도 안 일어난다 (가져오기한 JSON 대비).
+ */
+function parseHtml(html: string): HTMLElement {
+  return new DOMParser().parseFromString(html, 'text/html').body;
 }
 
-/** HTML → 문단 구분이 살아 있는 일반 텍스트 (복사·이메일용) */
-export function htmlToPlainText(html: string): string {
-  const d = document.createElement('div');
-  d.innerHTML = html;
-  return (d.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
+const BLOCK_TAGS = new Set(['P', 'DIV', 'H1', 'H2', 'H3', 'BLOCKQUOTE', 'LI', 'UL', 'OL', 'HR']);
+
+/**
+ * HTML → 줄바꿈이 살아 있는 일반 텍스트 (목록 미리보기·복사·이메일용).
+ * textContent는 <br>과 문단 경계를 버리니까 직접 돌면서 줄바꿈을 넣는다.
+ * 일반 텍스트 메모는 그대로 돌려준다.
+ */
+export function htmlToText(html: string): string {
+  if (!html.includes('<')) return html;
+  const d = parseHtml(html);
+
+  let out = '';
+  const walk = (node: Node) => {
+    if (node.nodeType === Node.TEXT_NODE) { out += node.textContent ?? ''; return; }
+    if (!(node instanceof HTMLElement)) return;
+    if (node.tagName === 'BR') { out += '\n'; return; }
+    const isBlock = BLOCK_TAGS.has(node.tagName);
+    if (isBlock && out && !out.endsWith('\n')) out += '\n';
+    node.childNodes.forEach(walk);
+    if (isBlock && !out.endsWith('\n')) out += '\n';
+  };
+  d.childNodes.forEach(walk);
+  return out.replace(/\n{3,}/g, '\n\n').trim();
 }
 
 /** 일반 텍스트 → 에디터에 넣을 HTML. 이미 HTML이면 그대로 둔다. */
@@ -24,41 +43,6 @@ export function textToHtml(text: string): string {
     .split(/\n\n+/)
     .map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`)
     .join('');
-}
-
-function nodeToMd(node: Node): string {
-  if (node.nodeType === Node.TEXT_NODE) return node.textContent || '';
-  if (node.nodeType !== Node.ELEMENT_NODE) return '';
-
-  const el = node as HTMLElement;
-  const inner = () => Array.from(el.childNodes).map(nodeToMd).join('');
-
-  switch (el.tagName.toLowerCase()) {
-    case 'h1': return `# ${inner().trim()}\n\n`;
-    case 'h2': return `## ${inner().trim()}\n\n`;
-    case 'h3': return `### ${inner().trim()}\n\n`;
-    case 'hr': return '---\n\n';
-    case 'br': return '\n';
-    case 'blockquote': return `> ${inner().trim()}\n\n`;
-    case 'p': { const c = inner(); return c.trim() ? `${c}\n\n` : ''; }
-    case 'b':
-    case 'strong': return `**${inner()}**`;
-    case 'u': return `<u>${inner()}</u>`;
-    case 'i':
-    case 'em': return `*${inner()}*`;
-    case 'ul':
-      return Array.from(el.children).map((li) => `- ${li.textContent?.trim() ?? ''}\n`).join('') + '\n';
-    case 'ol':
-      return Array.from(el.children).map((li, i) => `${i + 1}. ${li.textContent?.trim() ?? ''}\n`).join('') + '\n';
-    default: return inner();
-  }
-}
-
-/** HTML → 마크다운 (MD 파일 저장용) */
-export function htmlToMarkdown(html: string): string {
-  const d = document.createElement('div');
-  d.innerHTML = html;
-  return Array.from(d.childNodes).map(nodeToMd).join('').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 /** 1분 안: '방금', 올해: 'MM.DD HH:mm', 그 전: 'YYYY.MM.DD HH:mm' */
