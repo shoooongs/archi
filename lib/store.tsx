@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, type ReactNode } from 'react';
 import type { AppSettings, Folder, MemoItem } from './types';
 import { DEFAULT_SETTINGS, normalizeSettings } from './settings';
+import { applyDraft, clearDraft } from './draft';
 
 const STORAGE_KEY = 'mind-dump-v1';
 
@@ -81,7 +82,9 @@ function demoSnapshot(): Snapshot {
 function loadFromStorage(): Snapshot {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? parseSnapshot(JSON.parse(raw) as Raw) : demoSnapshot();
+    if (!raw) return demoSnapshot();
+    const saved = parseSnapshot(JSON.parse(raw) as Raw);
+    return { ...saved, memos: applyDraft(saved.memos) };
   } catch {
     return demoSnapshot();
   }
@@ -158,6 +161,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!state.isHydrated) return;
     const { memos, folders, settings } = state;
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ memos, folders, settings }));
+    clearDraft(); // 원본이 저장된 뒤에만 임시본을 지운다
   }, [state]);
 
   const value = useMemo<StoreCtx>(() => ({

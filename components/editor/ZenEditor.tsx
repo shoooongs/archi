@@ -1,13 +1,14 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { EditorContent, useEditor } from '@tiptap/react';
+import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { Focus, Placeholder } from '@tiptap/extensions';
 import { Markdown } from '@tiptap/markdown';
 import { MarkdownPaste } from './markdownPaste';
 import type { MemoItem } from '@/lib/types';
 import { textToHtml } from '@/lib/text';
+import { clearDraft, writeDraft } from '@/lib/draft';
 import { useToast } from '@/hooks/useToast';
 import { BackIcon } from '@/components/ui/icons';
 import Toast from '@/components/ui/Toast';
@@ -15,6 +16,11 @@ import EditorToolbar from './EditorToolbar';
 import ExportMenu from './ExportMenu';
 
 const EXIT_MS = 270;
+
+/** 저장할 본문 HTML. 목록 뒤 등에 Tiptap이 붙여 두는 빈 문단은 떼어 낸다. */
+function readHtml(editor: Editor) {
+  return editor.getHTML().replace(/(<p><\/p>)+$/, '');
+}
 
 interface ZenEditorProps {
   memo: MemoItem;
@@ -25,6 +31,7 @@ interface ZenEditorProps {
 /**
  * 전체 화면 집중 에디터 (본문은 Tiptap).
  * 오른쪽에서 밀려 들어오고, 뒤로 가면 바뀐 내용을 저장하고 닫힌다.
+ * 쓰는 동안엔 임시본을 남겨서, 앱이 꺼져도 다음에 열 때 이어진다.
  * Tiptap은 정해 둔 노드(문단·제목·인용·목록·구분선·굵게·밑줄…)만 남기고 나머지 HTML은 버려서,
  * 가져오기한 JSON에 <script> 같은 게 섞여 있어도 에디터로 들어오지 않는다.
  */
@@ -56,16 +63,26 @@ export default function ZenEditor({ memo, onClose, onSave }: ZenEditorProps) {
     editorProps: {
       attributes: { class: 'rich-editor leading-memo text-black/68 dark:text-white/72' },
     },
-    onCreate: ({ editor: e }) => { savedHtml.current = e.getHTML(); },
-    onUpdate: ({ editor: e }) => setBodyDirty(e.getHTML() !== savedHtml.current),
+    onCreate: ({ editor: e }) => { savedHtml.current = readHtml(e); },
+    onUpdate: ({ editor: e }) => {
+      setBodyDirty(readHtml(e) !== savedHtml.current);
+      keepDraft(e, title);
+    },
   });
 
   const isDirty = bodyDirty || title !== savedTitle;
 
+  /** 바뀐 게 없거나 본문이 비면 임시본도 남기지 않는다 (save와 같은 기준) */
+  function keepDraft(e: Editor, nextTitle: string) {
+    const html = readHtml(e);
+    const changed = html !== savedHtml.current || nextTitle !== savedTitle;
+    if (changed && !e.isEmpty) writeDraft({ id: memo.id, title: nextTitle, html });
+    else clearDraft();
+  }
+
   function save() {
     if (!editor || editor.isEmpty) return; // 빈 본문은 저장하지 않음
-    // 목록 뒤 등에 Tiptap이 붙여 두는 빈 문단은 저장할 때 떼어 낸다
-    const html = editor.getHTML().replace(/(<p><\/p>)+$/, '');
+    const html = readHtml(editor);
     onSave(title.trim(), html);
     savedHtml.current = html;
     setSavedTitle(title.trim());
@@ -127,7 +144,10 @@ export default function ZenEditor({ memo, onClose, onSave }: ZenEditorProps) {
           <input
             type="text"
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              if (editor) keepDraft(editor, e.target.value);
+            }}
             onKeyDown={(e) => {
               // 제목에서 Enter → 본문 맨 앞으로
               if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); editor?.commands.focus('start'); }
